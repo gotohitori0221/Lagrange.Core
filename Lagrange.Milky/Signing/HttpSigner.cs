@@ -47,15 +47,16 @@ public sealed class HttpSigner : AndroidBotSignProvider, IDisposable
     {
         using var request = new HttpRequestMessage();
         request.Method = HttpMethod.Post;
-        request.RequestUri = new Uri("sign/sec-sign", UriKind.Relative);
+        request.RequestUri = new Uri("sign", UriKind.Relative);
         request.Content = new StringContent(
             Serializer.JsonSerialize(new SecSignRequest
             {
                 Uin = uin == 0 ? _uin : uin,
-                Command = cmd,
-                Sequence = seq,
-                Body = Convert.ToHexString(body.Span).ToLower(),
+                Cmd = cmd,
+                Seq = seq,
+                Buffer = Convert.ToHexString(body.Span).ToLower(),
                 Guid = Convert.ToHexString(Context.Keystore.Guid).ToLower(),
+                Version = Context.AppInfo.PtVersion,
                 Qua = Context.AppInfo.Qua,
             }),
             System.Text.Encoding.UTF8,
@@ -66,17 +67,18 @@ public sealed class HttpSigner : AndroidBotSignProvider, IDisposable
         response.EnsureSuccessStatusCode();
 
         using var stream = await response.Content.ReadAsStreamAsync();
-        var result = await Serializer.JsonDeserializeAsync<SignerResponse<SecSignResult>>(stream);
+        var result = await Serializer.JsonDeserializeAsync<SignApiResponse<SecSignResult>>(stream);
         if (result == null) throw new Exception("Signer response serialization failed");
-        if (result.Code != 0) throw new Exception($"Signer server exception: ({result.Code}){result.Message}");
+        if (result.Code != 0) throw new Exception($"Signer server exception: ({result.Code}){result.Msg}");
+        if (result.Value == null) throw new Exception("Signer response missing data");
 
         static byte[]? FromHexOrNull(string? hex) => string.IsNullOrEmpty(hex) ? null : Convert.FromHexString(hex);
 
         return new SsoSecureInfo
         {
-            SecSign = FromHexOrNull(result.Value.SecSign),
-            SecToken = FromHexOrNull(result.Value.SecToken),
-            SecExtra = FromHexOrNull(result.Value.SecExtra),
+            SecSign = FromHexOrNull(result.Value.Sign),
+            SecToken = FromHexOrNull(result.Value.Token),
+            SecExtra = FromHexOrNull(result.Value.Extra),
         };
     }
 
@@ -100,8 +102,9 @@ public sealed class HttpSigner : AndroidBotSignProvider, IDisposable
         response.EnsureSuccessStatusCode();
 
         using var stream = await response.Content.ReadAsStreamAsync();
-        var content = await Serializer.JsonDeserializeAsync<SignerDataResponse<string>>(stream);
-        return content == null ? [] : Convert.FromHexString(content.Value);
+        var content = await Serializer.JsonDeserializeAsync<SignApiResponse<string>>(stream);
+        if (content == null || content.Code != 0 || content.Value == null) return [];
+        return Convert.FromHexString(content.Value);
     }
 
     public override async Task<byte[]> GetDebugXwid(long uin, string data)
@@ -119,8 +122,9 @@ public sealed class HttpSigner : AndroidBotSignProvider, IDisposable
         response.EnsureSuccessStatusCode();
 
         using var stream = await response.Content.ReadAsStreamAsync();
-        var content = await Serializer.JsonDeserializeAsync<SignerDataResponse<string>>(stream);
-        return content == null ? [] : Convert.FromHexString(content.Value);
+        var content = await Serializer.JsonDeserializeAsync<SignApiResponse<string>>(stream);
+        if (content == null || content.Code != 0 || content.Value == null) return [];
+        return Convert.FromHexString(content.Value);
     }
 
     public static async Task<BotAppInfo?> FetchAppInfoAsync(LagrangeConfiguration configuration, CancellationToken ct = default)
@@ -141,7 +145,7 @@ public sealed class HttpSigner : AndroidBotSignProvider, IDisposable
 
         try
         {
-            using var response = await http.GetAsync("sign/sec-sign/appinfo_v2", ct);
+            using var response = await http.GetAsync("sign/appinfo_v2", ct);
             response.EnsureSuccessStatusCode();
 
             using var stream = await response.Content.ReadAsStreamAsync(ct);
@@ -217,6 +221,13 @@ public class SignerDataResponse<T>
     [JsonPropertyName("data")] public required T Value { get; init; }
 }
 
+public class SignApiResponse<T>
+{
+    [JsonPropertyName("code")] public int Code { get; init; }
+    [JsonPropertyName("msg")] public string? Msg { get; init; }
+    [JsonPropertyName("data")] public T? Value { get; init; }
+}
+
 public class SignerResponse<T>
 {
     [JsonPropertyName("code")] public required int Code { get; init; }
@@ -227,16 +238,17 @@ public class SignerResponse<T>
 public class SecSignRequest
 {
     [JsonPropertyName("uin")] public required long Uin { get; init; }
-    [JsonPropertyName("command")] public required string Command { get; init; }
-    [JsonPropertyName("seq")] public required int Sequence { get; init; }
-    [JsonPropertyName("body")] public required string Body { get; init; }
+    [JsonPropertyName("cmd")] public required string Cmd { get; init; }
+    [JsonPropertyName("buffer")] public required string Buffer { get; init; }
     [JsonPropertyName("guid")] public required string Guid { get; init; }
+    [JsonPropertyName("seq")] public required int Seq { get; init; }
+    [JsonPropertyName("version")] public required string Version { get; init; }
     [JsonPropertyName("qua")] public required string Qua { get; init; }
 }
 
 public class SecSignResult
 {
-    [JsonPropertyName("sec_sign")] public required string SecSign { get; init; }
-    [JsonPropertyName("sec_token")] public required string SecToken { get; init; }
-    [JsonPropertyName("sec_extra")] public required string SecExtra { get; init; }
+    [JsonPropertyName("sign")] public string? Sign { get; init; }
+    [JsonPropertyName("token")] public string? Token { get; init; }
+    [JsonPropertyName("extra")] public string? Extra { get; init; }
 }

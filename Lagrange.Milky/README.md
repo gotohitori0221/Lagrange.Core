@@ -16,7 +16,7 @@ _[Milky](https://github.com/SaltifyDev/milky) protocol implementation based on [
 Lagrange.Milky 在启动阶段（`ConfigureLagrange`）集成了向签名服务器动态拉取客户端协议指纹的机制：
 
 1. **配置检查**：检查 `Lagrange.Protocol.Signer.NormalizedBaseUrl` 是否已配置有效地址。
-2. **远程拉取**：若配置了签名服务器地址，在程序初始化 `BotContext` 前，通过 `HttpSigner.FetchAppInfoAsync` 向签名端发起 `GET sign/sec-sign/appinfo_v2` 请求（支持配置 `ProxyUrl` 代理与 `Authorization: Bearer <token>` 鉴权头）。
+2. **远程拉取**：若配置了签名服务器地址，在程序初始化 `BotContext` 前，通过 `HttpSigner.FetchAppInfoAsync` 向签名端发起 `GET sign/appinfo_v2` 请求（支持配置 `ProxyUrl` 代理与 `Authorization: Bearer <token>` 鉴权头）。
 3. **协议参数注入**：成功获取后，反序列化 `SignerResponse<AppInfoResult>`，动态提取系统与签名参数并构造 `BotAppInfo`：
    - 平台与环境：`Os`、`Kernel`、`VendorOs`、`Qua`
    - 版本标识：`CurrentVersion`、`PtVersion`、`SsoVersion`、`AppClientVersion`

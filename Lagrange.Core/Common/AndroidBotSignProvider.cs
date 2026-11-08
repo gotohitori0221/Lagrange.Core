@@ -570,14 +570,14 @@ internal class DefaultAndroidBotSignProvider : AndroidBotSignProvider, IDisposab
             ["buffer"] = Convert.ToHexString(body.Span),
             ["guid"] = Convert.ToHexString(Context.Keystore.Guid),
             ["version"] = Context.AppInfo.PtVersion,
-            ["qua"] = "V1_AND_SQ_9.3.70_16410_YYB_D"
+            ["qua"] = Context.AppInfo.Qua
         };
 
         var response = await _client.PostAsync($"{_url}/sign", new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
         if (!response.IsSuccessStatusCode) return null;
 
         var content = JsonHelper.Deserialize<ResponseRoot<SignResponse>>(await response.Content.ReadAsStringAsync());
-        if (content == null) return null;
+        if (content == null || content.Code != 0 || content.Value == null) return null;
 
         return new SsoSecureInfo
         {
@@ -596,14 +596,15 @@ internal class DefaultAndroidBotSignProvider : AndroidBotSignProvider, IDisposab
             ["guid"] = Convert.ToHexString(Context.Keystore.Guid),
             ["ver"] = Context.AppInfo.SdkInfo.SdkVersion,
             ["version"] = Context.AppInfo.PtVersion,
-            ["qua"] = "V1_AND_SQ_9.3.70_16410_YYB_D"
+            ["qua"] = Context.AppInfo.Qua
         };
 
         var response = await _client.PostAsync($"{_url}/energy", new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
         if (!response.IsSuccessStatusCode) return [];
 
         var content = JsonHelper.Deserialize<ResponseRoot<string>>(await response.Content.ReadAsStringAsync());
-        return content == null ? [] : Convert.FromHexString(content.Value);
+        if (content == null || content.Code != 0 || content.Value == null) return [];
+        return Convert.FromHexString(content.Value);
     }
 
     public override async Task<byte[]> GetDebugXwid(long uin, string data)
@@ -614,14 +615,15 @@ internal class DefaultAndroidBotSignProvider : AndroidBotSignProvider, IDisposab
             ["data"] = data,
             ["guid"] = Convert.ToHexString(Context.Keystore.Guid),
             ["version"] = Context.AppInfo.PtVersion,
-            ["qua"] = "V1_AND_SQ_9.3.70_16410_YYB_D"
+            ["qua"] = Context.AppInfo.Qua
         };
 
         var response = await _client.PostAsync($"{_url}/get_tlv553", new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
         if (!response.IsSuccessStatusCode) return [];
 
         var content = JsonHelper.Deserialize<ResponseRoot<string>>(await response.Content.ReadAsStringAsync());
-        return content == null ? [] : Convert.FromHexString(content.Value);
+        if (content == null || content.Code != 0 || content.Value == null) return [];
+        return Convert.FromHexString(content.Value);
     }
 
     public void Dispose()
@@ -632,7 +634,11 @@ internal class DefaultAndroidBotSignProvider : AndroidBotSignProvider, IDisposab
     [Serializable]
     internal class ResponseRoot<T>
     {
-        [JsonPropertyName("data")] public T Value { get; set; } = default!;
+        [JsonPropertyName("code")] public int Code { get; set; }
+
+        [JsonPropertyName("msg")] public string Msg { get; set; } = string.Empty;
+
+        [JsonPropertyName("data")] public T? Value { get; set; }
     }
 
     [Serializable]

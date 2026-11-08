@@ -98,14 +98,19 @@ internal class AndroidSignProvider(string? signUrl) : AndroidBotSignProvider, ID
                 ["seq"] = seq,
                 ["buffer"] = Convert.ToHexString(body.Span),
                 ["guid"] = Convert.ToHexString(Context.Keystore.Guid),
-                ["version"] = Context.AppInfo.PtVersion
+                ["version"] = Context.AppInfo.PtVersion,
+                ["qua"] = Context.AppInfo.Qua
             };
 
             var response = await _client.PostAsync($"{_url}/sign", new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
             if (!response.IsSuccessStatusCode) return null;
 
             var content = JsonHelper.Deserialize<ResponseRoot<SignResponse>>(await response.Content.ReadAsStringAsync());
-            if (content == null) return null;
+            if (content == null || content.Code != 0 || content.Value == null)
+            {
+                Context.LogWarning(Tag, $"Sign API failed: code={content?.Code}, msg={content?.Msg}");
+                return null;
+            }
 
             return new SsoSecureInfo
             {
@@ -131,14 +136,21 @@ internal class AndroidSignProvider(string? signUrl) : AndroidBotSignProvider, ID
                 ["data"] = data,
                 ["guid"] = Convert.ToHexString(Context.Keystore.Guid),
                 ["ver"] = Context.AppInfo.SdkInfo.SdkVersion,
-                ["version"] = Context.AppInfo.PtVersion
+                ["version"] = Context.AppInfo.PtVersion,
+                ["qua"] = Context.AppInfo.Qua
             };
 
             var response = await _client.PostAsync($"{_url}/energy", new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
             if (!response.IsSuccessStatusCode) return [];
 
             var content = JsonHelper.Deserialize<ResponseRoot<string>>(await response.Content.ReadAsStringAsync());
-            return content == null ? [] : Convert.FromHexString(content.Value);
+            if (content == null || content.Code != 0 || content.Value == null)
+            {
+                Context.LogWarning(Tag, $"Energy API failed: code={content?.Code}, msg={content?.Msg}");
+                return [];
+            }
+
+            return Convert.FromHexString(content.Value);
         }
         catch (Exception e)
         {
@@ -156,14 +168,21 @@ internal class AndroidSignProvider(string? signUrl) : AndroidBotSignProvider, ID
                 ["uin"] = uin,
                 ["data"] = data,
                 ["guid"] = Convert.ToHexString(Context.Keystore.Guid),
-                ["version"] = Context.AppInfo.PtVersion
+                ["version"] = Context.AppInfo.PtVersion,
+                ["qua"] = Context.AppInfo.Qua
             };
 
             var response = await _client.PostAsync($"{_url}/get_tlv553", new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
             if (!response.IsSuccessStatusCode) return [];
 
             var content = JsonHelper.Deserialize<ResponseRoot<string>>(await response.Content.ReadAsStringAsync());
-            return content == null ? [] : Convert.FromHexString(content.Value);
+            if (content == null || content.Code != 0 || content.Value == null)
+            {
+                Context.LogWarning(Tag, $"Tlv553 API failed: code={content?.Code}, msg={content?.Msg}");
+                return [];
+            }
+
+            return Convert.FromHexString(content.Value);
         }
         catch (Exception e)
         {
@@ -180,7 +199,11 @@ internal class AndroidSignProvider(string? signUrl) : AndroidBotSignProvider, ID
     [Serializable]
     internal class ResponseRoot<T>
     {
-        [JsonPropertyName("data")] public T Value { get; set; } = default!;
+        [JsonPropertyName("code")] public int Code { get; set; }
+
+        [JsonPropertyName("msg")] public string Msg { get; set; } = string.Empty;
+
+        [JsonPropertyName("data")] public T? Value { get; set; }
     }
 
     [Serializable]

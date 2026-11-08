@@ -57,6 +57,8 @@ public static partial class Serializer
     [JsonSerializable(typeof(SignerResponse<SecSignResult>))]
     [JsonSerializable(typeof(SignerResponse<AppInfoResult>))]
     [JsonSerializable(typeof(SignerDataResponse<string>))]
+    [JsonSerializable(typeof(SignApiResponse<SecSignResult>))]
+    [JsonSerializable(typeof(SignApiResponse<string>))]
     
     [JsonSerializable(typeof(MilkyApiResponse))]
     [JsonSerializable(typeof(object))]
