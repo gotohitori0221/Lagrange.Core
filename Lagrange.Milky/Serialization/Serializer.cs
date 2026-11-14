@@ -54,8 +54,9 @@ public static partial class Serializer
     
     [JsonSerializable(typeof(BotKeystore))]
     [JsonSerializable(typeof(SecSignRequest))]
-    [JsonSerializable(typeof(SignerResponse<SecSignResult>))]
-    [JsonSerializable(typeof(SignerResponse<AppInfoResult>))]
+    [JsonSerializable(typeof(LinuxSecSignRequest))]
+    [JsonSerializable(typeof(SignerResponse<LinuxSecSignResult>))]
+    [JsonSerializable(typeof(AppInfoEnvelope))]
     [JsonSerializable(typeof(SignerDataResponse<string>))]
     [JsonSerializable(typeof(SignApiResponse<SecSignResult>))]
     [JsonSerializable(typeof(SignApiResponse<string>))]

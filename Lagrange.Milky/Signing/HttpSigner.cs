@@ -43,7 +43,14 @@ public sealed class HttpSigner : AndroidBotSignProvider, IDisposable
 
     public override bool IsWhiteListCommand(string cmd) => WhiteListCommand.Contains(cmd);
 
-    public override async Task<SsoSecureInfo?> GetSecSign(long uin, string cmd, int seq, ReadOnlyMemory<byte> body)
+    public override Task<SsoSecureInfo?> GetSecSign(long uin, string cmd, int seq, ReadOnlyMemory<byte> body)
+        => IsAndroid
+            ? GetAndroidSecSign(uin, cmd, seq, body)
+            : GetLinuxSecSign(uin, cmd, seq, body);
+
+    private bool IsAndroid => Context.Config.Protocol is Protocols.AndroidPhone or Protocols.AndroidPad;
+
+    private async Task<SsoSecureInfo?> GetAndroidSecSign(long uin, string cmd, int seq, ReadOnlyMemory<byte> body)
     {
         using var request = new HttpRequestMessage();
         request.Method = HttpMethod.Post;
@@ -82,10 +89,44 @@ public sealed class HttpSigner : AndroidBotSignProvider, IDisposable
         };
     }
 
-    
-    
-    
-    
+    private async Task<SsoSecureInfo?> GetLinuxSecSign(long uin, string cmd, int seq, ReadOnlyMemory<byte> body)
+    {
+        using var request = new HttpRequestMessage();
+        request.Method = HttpMethod.Post;
+        request.RequestUri = new Uri("sign/sec-sign", UriKind.Relative);
+        request.Content = new StringContent(
+            Serializer.JsonSerialize(new LinuxSecSignRequest
+            {
+                Uin = uin == 0 ? _uin : uin,
+                Command = cmd,
+                Sequence = seq,
+                Body = Convert.ToHexString(body.Span).ToLower(),
+                Guid = Convert.ToHexString(Context.Keystore.Guid).ToLower(),
+                Qua = Context.AppInfo.Qua,
+            }),
+            System.Text.Encoding.UTF8,
+            MediaTypeNames.Application.Json
+        );
+
+        using var response = await _http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+
+        using var stream = await response.Content.ReadAsStreamAsync();
+        var result = await Serializer.JsonDeserializeAsync<SignerResponse<LinuxSecSignResult>>(stream);
+        if (result == null) throw new Exception("Signer response serialization failed");
+        if (result.Code != 0) throw new Exception($"Signer server exception: ({result.Code}){result.Message}");
+        if (result.Value == null) throw new Exception("Signer response missing data");
+
+        static byte[]? FromHexOrNull(string? hex) => string.IsNullOrEmpty(hex) ? null : Convert.FromHexString(hex);
+
+        return new SsoSecureInfo
+        {
+            SecSign = FromHexOrNull(result.Value.SecSign),
+            SecToken = FromHexOrNull(result.Value.SecToken),
+            SecExtra = FromHexOrNull(result.Value.SecExtra),
+        };
+    }
+
     public override async Task<byte[]> GetEnergy(long uin, string data)
     {
         var payload = new JsonObject
@@ -145,14 +186,16 @@ public sealed class HttpSigner : AndroidBotSignProvider, IDisposable
 
         try
         {
-            using var response = await http.GetAsync("sign/appinfo_v2", ct);
+            var isAndroid = (Protocols)configuration.Protocol.Platform is Protocols.AndroidPhone or Protocols.AndroidPad;
+            using var response = await http.GetAsync(isAndroid ? "sign/appinfo_v2" : "sign/sec-sign/appinfo_v2", ct);
             response.EnsureSuccessStatusCode();
 
             using var stream = await response.Content.ReadAsStreamAsync(ct);
-            var result = await Serializer.JsonDeserializeAsync<SignerResponse<AppInfoResult>>(stream);
+            var result = await Serializer.JsonDeserializeAsync<AppInfoEnvelope>(stream);
             if (result == null || result.Code != 0) return null;
 
-            var v = result.Value;
+            var v = result.Data ?? result.Value;
+            if (v == null) return null;
             return new BotAppInfo
             {
                 Os = v.Os,
@@ -214,6 +257,32 @@ public class AppInfoSdkInfo
     [JsonPropertyName("misc_bit_map")] public uint MiscBitMap { get; init; }
     [JsonPropertyName("sub_sig_map")] public uint SubSigMap { get; init; }
     [JsonPropertyName("main_sig_map")] public long MainSigMap { get; init; }
+}
+
+public class AppInfoEnvelope
+{
+    [JsonPropertyName("code")] public int Code { get; init; }
+    [JsonPropertyName("msg")] public string? Msg { get; init; }
+    [JsonPropertyName("message")] public string? Message { get; init; }
+    [JsonPropertyName("data")] public AppInfoResult? Data { get; init; }
+    [JsonPropertyName("value")] public AppInfoResult? Value { get; init; }
+}
+
+public class LinuxSecSignRequest
+{
+    [JsonPropertyName("uin")] public required long Uin { get; init; }
+    [JsonPropertyName("command")] public required string Command { get; init; }
+    [JsonPropertyName("seq")] public required int Sequence { get; init; }
+    [JsonPropertyName("body")] public required string Body { get; init; }
+    [JsonPropertyName("guid")] public required string Guid { get; init; }
+    [JsonPropertyName("qua")] public required string Qua { get; init; }
+}
+
+public class LinuxSecSignResult
+{
+    [JsonPropertyName("sec_sign")] public string? SecSign { get; init; }
+    [JsonPropertyName("sec_token")] public string? SecToken { get; init; }
+    [JsonPropertyName("sec_extra")] public string? SecExtra { get; init; }
 }
 
 public class SignerDataResponse<T>
