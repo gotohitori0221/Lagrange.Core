@@ -445,7 +445,7 @@ internal class OperationLogic(BotContext context) : ILogic
 
     public async Task<BotStranger> FetchStranger(long uin)
     {
-        // Android 协议下 0xFE1_2 只接受 uid（openid），传 uin 会返回 316
+        // Android 协议下 0xFE1_2 走 ByUid（SSO reserved MsgType 保持 32），传 uin 会返回 316
         if (context.Config.Protocol.IsAndroid())
         {
             string? uid = uin == context.BotUin ? context.Keystore.Uid : context.CacheContext.ResolveCachedUid(uin);

@@ -105,6 +105,7 @@ public class BotAppInfo
         Os = "Android",
         CurrentVersion = "9.1.60.045f5d19",
         PtVersion = "9.1.60",
+        Qua = "V1_AND_SQ_9.1.60_9388_YYB_D",
         SsoVersion = 22,
         AppId = 16,
         SubAppId = 537275636,

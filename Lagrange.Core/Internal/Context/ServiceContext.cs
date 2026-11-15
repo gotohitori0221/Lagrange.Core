@@ -48,7 +48,10 @@ internal class ServiceContext
         var (attr, service) = handler;
         if (!handler.Attribute.DisableLog) _context.LogTrace(Tag, "Outgoing SSOFrame: {0}", handler.Attribute.Command);
 
-        return (new BotSsoPacket(attr.Command, await service.Build(@event, _context), GetNewSequence()), attr);
+        return (new BotSsoPacket(attr.Command, await service.Build(@event, _context), GetNewSequence())
+        {
+            ReservedMsgType = service.GetReservedMsgType(@event)
+        }, attr);
     }
 
     public int GetNewSequence()

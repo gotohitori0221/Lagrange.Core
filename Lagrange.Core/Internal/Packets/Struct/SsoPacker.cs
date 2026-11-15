@@ -28,7 +28,7 @@ internal class SsoPacker(BotContext context) : StructBase(context)
         head.Write(_guid.Value, Prefix.Int32 | Prefix.WithPrefix); 
         head.Write(ReadOnlySpan<byte>.Empty, Prefix.Int32 | Prefix.WithPrefix);
         head.Write(AppInfo.CurrentVersion, Prefix.Int16 | Prefix.WithPrefix);
-        WriteSsoReservedField(ref head, secInfo);
+        WriteSsoReservedField(ref head, sso, secInfo);
         
         var headSpan = head.CreateReadOnlySpan();
         var result = new BinaryPacket(headSpan.Length + sso.Data.Length + 2 * 4); 
@@ -45,7 +45,7 @@ internal class SsoPacker(BotContext context) : StructBase(context)
         
         head.Write(sso.Command, Prefix.Int32 | Prefix.WithPrefix); 
         head.Write(ReadOnlySpan<byte>.Empty, Prefix.Int32 | Prefix.WithPrefix); 
-        WriteSsoReservedField(ref head, secInfo);
+        WriteSsoReservedField(ref head, sso, secInfo);
         
         var headSpan = head.CreateReadOnlySpan();
         var result = new BinaryPacket(headSpan.Length + sso.Data.Length + 2 * 4); 
@@ -83,7 +83,7 @@ internal class SsoPacker(BotContext context) : StructBase(context)
             : new BotSsoPacket(command, sequence, retCode, extra);
     }
 
-    private void WriteSsoReservedField(ref BinaryPacket writer, SsoSecureInfo? secInfo)
+    private void WriteSsoReservedField(ref BinaryPacket writer, BotSsoPacket sso, SsoSecureInfo? secInfo)
     {
         Span<char> trace = stackalloc char[55];
 
@@ -106,7 +106,8 @@ internal class SsoPacker(BotContext context) : StructBase(context)
 
         if (_context.Config.Protocol.IsAndroid())
         {
-            reserved.MsgType = 32;
+            // 与 acidify 的 androidSsoReservedMsgType 对齐：仅 0xFE1_2 的 ByUin 请求覆盖为 0，其余默认 32
+            reserved.MsgType = sso.ReservedMsgType ?? 32u;
             reserved.NtCoreVersion = 100;
         }
      

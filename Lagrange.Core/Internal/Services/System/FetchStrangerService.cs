@@ -43,6 +43,10 @@ internal class FetchStrangerService : BaseService<FetchStrangerEventReqBase, Fet
         new() { Key = 27394 },    
     ];
 
+    // 与 acidify 一致：Android 下只有 ByUin 请求的 SSO reserved MsgType 为 0，ByUid 保持默认 32
+    protected override uint? ReservedMsgType(FetchStrangerEventReqBase input) =>
+        input is FetchStrangerByUinEventReq ? 0u : null;
+
     protected override ValueTask<ReadOnlyMemory<byte>> Build(FetchStrangerEventReqBase input, BotContext context)
     {
         return ValueTask.FromResult(input switch

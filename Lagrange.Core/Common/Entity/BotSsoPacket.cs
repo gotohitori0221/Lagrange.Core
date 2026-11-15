@@ -11,6 +11,11 @@ public class BotSsoPacket
     public int RetCode { get; }
 
     public int Sequence { get; internal set; }
+
+    /// <summary>
+    /// Android 协议下 SSO reserved 字段的 MsgType，为 null 时使用默认值 32
+    /// </summary>
+    public uint? ReservedMsgType { get; internal set; }
     
     
     

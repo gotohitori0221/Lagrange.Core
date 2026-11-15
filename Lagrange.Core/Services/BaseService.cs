@@ -15,9 +15,13 @@ public abstract class BaseService<TRequest, TResponse> : IService
     protected virtual ValueTask<ReadOnlyMemory<byte>> Build(TRequest input, BotContext context) =>
         ValueTask.FromResult(ReadOnlyMemory<byte>.Empty);
 
+    protected virtual uint? ReservedMsgType(TRequest input) => null;
+
     async ValueTask<ProtocolEvent> IService.Parse(ReadOnlyMemory<byte> input, BotContext context) =>
         await Parse(input, context);
 
     ValueTask<ReadOnlyMemory<byte>> IService.Build(ProtocolEvent input, BotContext context) =>
         Build((TRequest)input, context);
+
+    uint? IService.GetReservedMsgType(ProtocolEvent input) => ReservedMsgType((TRequest)input);
 }

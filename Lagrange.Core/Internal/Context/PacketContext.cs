@@ -52,7 +52,7 @@ internal class PacketContext
                     {
                         if (SignProvider.IsWhiteListCommand(packet.Command))
                         {
-                            var secInfo = await SignProvider.GetSecSign(_keystore.Uin, packet.Command, packet.Sequence, packet.Data);
+                            var secInfo = await GetSecSign(packet);
                             var sso = _ssoPacker.BuildProtocol12(packet, secInfo);
                             frame = _servicePacker.BuildProtocol12(sso, options);
                         }
@@ -68,7 +68,7 @@ internal class PacketContext
                     {
                         if (SignProvider.IsWhiteListCommand(packet.Command))
                         {
-                            var secInfo = await SignProvider.GetSecSign(_keystore.Uin, packet.Command, packet.Sequence, packet.Data);
+                            var secInfo = await GetSecSign(packet);
                             var sso = _ssoPacker.BuildProtocol13(packet, secInfo);
                             frame = _servicePacker.BuildProtocol13(packet, sso, options);
                         }
@@ -98,6 +98,27 @@ internal class PacketContext
         });
 
         return new ValueTask<BotSsoPacket>(tcs, 0);
+    }
+
+    // 与 acidify 对齐：签名失败时非关键命令降级为不签名继续发送
+    private static readonly HashSet<string> CriticalSignCommands =
+    [
+        "wtlogin.login",
+        "wtlogin.trans_emp",
+        "MessageSvc.PbSendMsg"
+    ];
+
+    private async Task<SsoSecureInfo?> GetSecSign(BotSsoPacket packet)
+    {
+        try
+        {
+            return await SignProvider.GetSecSign(_keystore.Uin, packet.Command, packet.Sequence, packet.Data);
+        }
+        catch (Exception e) when (!CriticalSignCommands.Contains(packet.Command))
+        {
+            _context.LogWarning("Packet", $"Failed to sign {packet.Command}, sending without signature: {e.Message}", e);
+            return null;
+        }
     }
 
     public void FailAllPending(Exception exception)

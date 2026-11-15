@@ -15,6 +15,8 @@ internal class FileUploadService : OidbService<FileUploadEventReq, FileUploadEve
 
     protected override uint Service => 1700;
     
+    protected override uint Reserved => 1;
+    
     protected override Task<OfflineFileUploadRequest> ProcessRequest(FileUploadEventReq request, BotContext context)
     {
         return Task.FromResult(new OfflineFileUploadRequest

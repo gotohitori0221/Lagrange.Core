@@ -14,6 +14,8 @@ internal class GroupFileSendService : OidbService<GroupFileSendEventReq, GroupFi
 
     protected override uint Service => 4;
     
+    protected override uint Reserved => 1;
+    
     protected override Task<D6D9ReqBody> ProcessRequest(GroupFileSendEventReq request, BotContext context)
     {
         return Task.FromResult(new D6D9ReqBody
