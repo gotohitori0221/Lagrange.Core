@@ -48,6 +48,8 @@ public partial class BotMessage
 
     public ulong ClientSequence { get; set; } = (ulong)new Random().NextInt64(10000, 99999);
 
+    public bool IsForwarded { get; internal init; }
+
     
     
     

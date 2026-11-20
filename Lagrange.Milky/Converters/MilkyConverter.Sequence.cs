@@ -170,6 +170,20 @@ public partial class MilkyConverter
 
     private async Task<ReplyIncomingSegment> ToReplyIncomingSegmentAsync(ReplyEntity reply, MessageType type, long ownerPeerUin, CancellationToken ct = default)
     {
+        if (reply.Source == null && reply.SourceEntities.Count > 0)
+        {
+            return new ReplyIncomingSegment
+            {
+                Data = new ReplyIncomingSegmentData
+                {
+                    MessageSeq = (long)reply.SrcSequence,
+                    SenderId = reply.SourceUin,
+                    Time = reply.SourceTime,
+                    Segments = await ToIncomingSegmentsAsync(reply.SourceEntities, type, ownerPeerUin, ct),
+                }
+            };
+        }
+
         BotMessage? message = _cache.Get(type, ownerPeerUin, reply.SrcSequence)
             ?? _store.Get(type, ownerPeerUin, reply.SrcSequence);
 

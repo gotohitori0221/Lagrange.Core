@@ -55,7 +55,7 @@ public class MultiMsgEntity(string? resId) : IMessageEntity
     
     public async Task Postprocess(BotContext context, BotMessage message)
     {
-        if (string.IsNullOrEmpty(ResId)) return;
+        if (string.IsNullOrEmpty(ResId) || message.IsForwarded) return;
 
         try
         {

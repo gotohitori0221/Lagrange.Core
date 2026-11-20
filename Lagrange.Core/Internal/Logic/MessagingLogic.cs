@@ -12,14 +12,14 @@ internal class MessagingLogic(BotContext context) : ILogic
 {
     private readonly MessagePacker _packer = new(context);
 
-    public Task<BotMessage> Parse(CommonMessage msg) => _packer.Parse(msg);
+    public Task<BotMessage> Parse(CommonMessage msg, bool isForwarded = false) => _packer.Parse(msg, isForwarded);
 
     public Task<CommonMessage> BuildFake(BotMessage msg) => _packer.BuildFake(msg);
 
     public async Task<List<BotMessage>> GetGroupMessage(long groupUin, ulong startSequence, ulong endSequence)
     {
         var result = await context.EventContext.SendEvent<GetGroupMessageEventResp>(new GetGroupMessageEventReq(groupUin, startSequence, endSequence));
-        var tasks = result.Chains.Select(Parse);
+        var tasks = result.Chains.Select(x => Parse(x));
         return (await Task.WhenAll(tasks)).ToList();
     }
 
@@ -27,7 +27,7 @@ internal class MessagingLogic(BotContext context) : ILogic
     {
         string peerUid = context.CacheContext.ResolveCachedUid(peerUin) ?? throw new InvalidTargetException(peerUin);
         var result = await context.EventContext.SendEvent<GetRoamMessageEventResp>(new GetRoamMessageEventReq(peerUid, time, count));
-        var tasks = result.Chains.Select(Parse);
+        var tasks = result.Chains.Select(x => Parse(x));
         return (await Task.WhenAll(tasks)).ToList();
     }
 
@@ -35,7 +35,7 @@ internal class MessagingLogic(BotContext context) : ILogic
     {
         string peerUid = context.CacheContext.ResolveCachedUid(peerUin) ?? throw new InvalidTargetException(peerUin);
         var result = await context.EventContext.SendEvent<GetC2CMessageEventResp>(new GetC2CMessageEventReq(peerUid, startSequence, endSequence));
-        var tasks = result.Chains.Select(Parse);
+        var tasks = result.Chains.Select(x => Parse(x));
         return (await Task.WhenAll(tasks)).ToList();
     }
 

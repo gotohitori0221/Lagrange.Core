@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using Lagrange.Core.Internal.Events.Message;
 using Lagrange.Core.Internal.Packets.Message;
 using Lagrange.Core.Internal.Packets.Service;
@@ -13,7 +14,7 @@ public class ImageEntity : RichMediaEntityBase
 {
     private const string BaseUrl = "https://multimedia.nt.qq.com.cn";
 
-    private const string LegacyBaseUrl = "http://gchat.qpic.cn";
+    private const string LegacyBaseUrl = "https://gchat.qpic.cn";
 
     internal override Lazy<Stream>? Stream { get; }
     
@@ -70,7 +71,7 @@ public class ImageEntity : RichMediaEntityBase
 
     public override async Task Postprocess(BotContext context, BotMessage message)
     {
-        if (!string.IsNullOrEmpty(FileUrl)) return;
+        if (MsgInfo == null || !string.IsNullOrEmpty(FileUrl)) return;
 
         try
         {
@@ -197,12 +198,19 @@ public class ImageEntity : RichMediaEntityBase
                 return null;
             }
 
+            var reserve = TryDeserializeReserve(image.PbReserve);
+            int subType = reserve?.SubType ?? 0;
+            if (subType == 0) subType = (int)image.BizType;
+
             return new ImageEntity
             {
                 ImageSize = new Vector2(image.PicWidth, image.PicHeight),
                 FileSize = image.FileLen,
+                FileMd5 = md5,
+                FileName = image.FilePath is { Length: > 0 } ? Encoding.UTF8.GetString(image.FilePath) : string.Empty,
                 FileUrl = string.IsNullOrEmpty(image.OrigUrl) ? string.Empty : BuildUrl(image.OrigUrl),
-                SubType = (int)image.BizType,
+                SubType = subType,
+                Summary = string.IsNullOrEmpty(reserve?.Summary) ? "[图片]" : reserve.Summary,
             };
         }
 
@@ -214,12 +222,18 @@ public class ImageEntity : RichMediaEntityBase
                 return null;
             }
 
+            int subType = face.PbReserve?.SubType ?? 0;
+            if (subType == 0) subType = face.BizType;
+
             return new ImageEntity
             {
                 ImageSize = new Vector2(face.Width, face.Height),
                 FileSize = face.Size,
+                FileMd5 = md5,
+                FileName = face.FilePath ?? string.Empty,
                 FileUrl = string.IsNullOrEmpty(face.OrigUrl) ? string.Empty : BuildUrl(face.OrigUrl),
-                SubType = face.BizType,
+                SubType = subType,
+                Summary = string.IsNullOrEmpty(face.PbReserve?.Summary) ? "[图片]" : face.PbReserve.Summary,
             };
         }
 
@@ -272,6 +286,20 @@ public class ImageEntity : RichMediaEntityBase
         }
 
         return false;
+    }
+
+    private static NotOnlineImage.PbReserve1? TryDeserializeReserve(byte[]? reserve)
+    {
+        if (reserve is not { Length: > 0 }) return null;
+
+        try
+        {
+            return ProtoHelper.Deserialize<NotOnlineImage.PbReserve1>(reserve);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static string BuildUrl(string origUrl) =>

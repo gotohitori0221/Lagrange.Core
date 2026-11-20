@@ -71,7 +71,7 @@ internal class LongMsgRecvService : BaseService<LongMsgRecvEventReq, LongMsgRecv
         var content = ProtoHelper.Deserialize<PbMultiMsgTransmit>(decompressedContent.AsSpan());
         var multiMsg = content.Items.First(x => x.FileName == "MultiMsg").Buffer.Msg;
 
-        var tasks = multiMsg.Select(logic.Parse);
+        var tasks = multiMsg.Select(x => logic.Parse(x, true));
         var messages = (await Task.WhenAll(tasks)).ToList();
 
         return new LongMsgRecvEventResp(messages);

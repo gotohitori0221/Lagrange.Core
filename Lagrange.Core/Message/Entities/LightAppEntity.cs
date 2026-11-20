@@ -23,10 +23,10 @@ public class LightAppEntity : IMessageEntity
     
     Elem[] IMessageEntity.Build()
     {
-        var raw = Encoding.UTF8.GetBytes(Payload);
-        using var payload = new BinaryPacket(raw.Length + 32);
+        var compressed = ZCompression.ZCompress(Encoding.UTF8.GetBytes(Payload));
+        using var payload = new BinaryPacket(1 + compressed.Length);
         payload.Write<byte>(0x01);
-        payload.Write(ZCompression.ZCompress(raw));
+        payload.Write(compressed);
 
         return new Elem[]
         {

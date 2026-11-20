@@ -297,14 +297,17 @@ internal ref struct BinaryPacket
     [MethodImpl(MethodImplOptions.NoInlining)] 
     private void GrowSize(int additional)
     {
-        if (_capacity <= 0) _capacity = Math.Max(additional, 16);
+        int requested = _offset + additional;
+        int desired = (int)BitOperations.RoundUpToPowerOf2((uint)requested);
+        int capacity = desired > requested ? desired : requested;
 
-        while (_offset + additional > _capacity) _capacity *= 2;
-        _bytesToReturnToPool = ArrayPool<byte>.Shared.Rent(_capacity);
+        var rent = ArrayPool<byte>.Shared.Rent(capacity);
+        _span[.._offset].CopyTo(rent.AsSpan());
+        if (_bytesToReturnToPool != null) ArrayPool<byte>.Shared.Return(_bytesToReturnToPool);
+        _capacity = capacity;
+        _bytesToReturnToPool = rent;
 
-        _span[.._offset].CopyTo(_bytesToReturnToPool.AsSpan());
-
-        _span = _bytesToReturnToPool.AsSpan();
+        _span = rent.AsSpan();
         _buffer = ref Unsafe.Add(ref MemoryMarshal.GetReference(_span), _offset);
     }
     
