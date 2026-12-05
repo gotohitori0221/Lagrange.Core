@@ -32,7 +32,7 @@ internal class LongMsgSendService : BaseService<LongMsgSendEventReq, LongMsgSend
                 await CollectNestedForwards(logic, msg.Entities, nestedItems, input.Receiver, context);
             }
 
-            var fakeMsg = await logic.BuildFake(msg);
+            var fakeMsg = await logic.BuildFake(msg, input.Receiver);
             messages.Add(fakeMsg);
         }
 
@@ -126,7 +126,7 @@ internal class LongMsgSendService : BaseService<LongMsgSendEventReq, LongMsgSend
                     var nestedMessages = new List<CommonMessage>(multiMsg.Messages.Count);
                     foreach (var message in multiMsg.Messages)
                     {
-                        nestedMessages.Add(await logic.BuildFake(message));
+                        nestedMessages.Add(await logic.BuildFake(message, receiver));
                     }
 
                     sink[fileName] = nestedMessages;

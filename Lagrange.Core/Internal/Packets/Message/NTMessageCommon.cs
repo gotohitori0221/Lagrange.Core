@@ -40,6 +40,22 @@ internal partial class ContentHead
     [ProtoMember(11)] public ulong ClientSequence { get; set; } 
     
     [ProtoMember(12)] public ulong MsgUid { get; set; }
+
+    [ProtoMember(15)] public ForwardHead? ForwardExt { get; set; }
+}
+
+[ProtoPackable]
+internal partial class ForwardHead
+{
+    [ProtoMember(1)] public int Field1 { get; set; }
+
+    [ProtoMember(2)] public int Field2 { get; set; }
+
+    [ProtoMember(3)] public int Field3 { get; set; }
+
+    [ProtoMember(4)] public string UnknownBase64 { get; set; } = string.Empty;
+
+    [ProtoMember(5)] public string Avatar { get; set; } = string.Empty;
 }
 
 [ProtoPackable]

@@ -14,7 +14,7 @@ internal class MessagingLogic(BotContext context) : ILogic
 
     public Task<BotMessage> Parse(CommonMessage msg, bool isForwarded = false) => _packer.Parse(msg, isForwarded);
 
-    public Task<CommonMessage> BuildFake(BotMessage msg) => _packer.BuildFake(msg);
+    public Task<CommonMessage> BuildFake(BotMessage msg, BotContact? forwardReceiver = null) => _packer.BuildFake(msg, forwardReceiver);
 
     public async Task<List<BotMessage>> GetGroupMessage(long groupUin, ulong startSequence, ulong endSequence)
     {

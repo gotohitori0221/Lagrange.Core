@@ -376,7 +376,7 @@ internal class MessagePacker(BotContext context)
         return ProtoHelper.Serialize(proto);
     }
 
-    public Task<CommonMessage> BuildFake(BotMessage msg)
+    public Task<CommonMessage> BuildFake(BotMessage msg, BotContact? forwardReceiver = null)
     {
         var proto = new CommonMessage
         {
@@ -427,7 +427,52 @@ internal class MessagePacker(BotContext context)
             proto.MessageBody.RichText.Elems.AddRange(elem);
         }
 
+        if (forwardReceiver is not null)
+        {
+            ApplyForwardNode(proto, msg, forwardReceiver);
+        }
+
         return Task.FromResult(proto);
+    }
+
+    private void ApplyForwardNode(CommonMessage proto, BotMessage msg, BotContact receiver)
+    {
+        bool isGroup = receiver is BotGroup;
+        long senderUin = msg.Contact.Uin;
+        string senderName = msg.Contact.Nickname;
+        string avatar = $"https://q.qlogo.cn/headimg_dl?dst_uin={senderUin}&spec=640&img_type=jpg";
+
+        proto.RoutingHead.FromUin = senderUin;
+        proto.RoutingHead.FromUid = context.CacheContext.ResolveCachedUid(senderUin) ?? string.Empty;
+        proto.RoutingHead.ToUin = 0;
+        proto.RoutingHead.ToUid = isGroup ? string.Empty : context.Keystore.Uid ?? string.Empty;
+        proto.RoutingHead.CommonC2C = isGroup ? null! : new CommonC2C { Name = senderName };
+        proto.RoutingHead.Group = isGroup
+            ? new CommonGroup
+            {
+                GroupCode = receiver.Uin,
+                GroupCard = string.IsNullOrEmpty(senderName) ? senderUin.ToString() : senderName,
+                GroupCardType = 2
+            }
+            : null!;
+
+        proto.ContentHead.Type = isGroup ? 82 : 9;
+        proto.ContentHead.SubType = isGroup ? 0 : 4;
+        proto.ContentHead.C2CCommand = isGroup ? 0 : 4;
+        proto.ContentHead.Random = msg.Random != 0 ? msg.Random : (uint)Random.Shared.Next();
+        proto.ContentHead.Sequence = msg.Sequence != 0 ? msg.Sequence : (ulong)Random.Shared.Next(1000000, 9999999);
+        proto.ContentHead.ClientSequence = proto.ContentHead.Sequence;
+        proto.ContentHead.Time = msg.Time != 0 ? msg.Time : DateTimeOffset.Now.ToUnixTimeSeconds();
+        proto.ContentHead.MsgUid = msg.MessageId != 0 ? msg.MessageId : (ulong)Random.Shared.NextInt64(1000000000000, 9999999999999);
+        proto.ContentHead.PkgNum = 1;
+        proto.ContentHead.PkgIndex = 0;
+        proto.ContentHead.DivSeq = 0;
+        proto.ContentHead.ForwardExt = new ForwardHead
+        {
+            Field3 = isGroup ? 0 : 2,
+            UnknownBase64 = avatar,
+            Avatar = avatar
+        };
     }
 
     private RecordEntity? ParsePttRichText(RichText richText)
