@@ -67,13 +67,20 @@ internal class LongMsgRecvService : BaseService<LongMsgRecvEventReq, LongMsgRecv
         await gzip.CopyToAsync(dest);
         var decompressedContent = dest.ToArray();
 
-        var logic = context.EventContext.GetLogic<MessagingLogic>();
         var content = ProtoHelper.Deserialize<PbMultiMsgTransmit>(decompressedContent.AsSpan());
-        var multiMsg = content.Items.First(x => x.FileName == "MultiMsg").Buffer.Msg;
 
-        var tasks = multiMsg.Select(x => logic.Parse(x, true));
-        var messages = (await Task.WhenAll(tasks)).ToList();
+        var items = new Dictionary<string, List<CommonMessage>>(StringComparer.Ordinal);
+        foreach (var item in content.Items)
+        {
+            if (string.IsNullOrEmpty(item.FileName) || item.Buffer?.Msg is not { } messages) continue;
+            items[item.FileName] = messages;
+        }
 
-        return new LongMsgRecvEventResp(messages);
+        if (!items.ContainsKey(LongMsgResId.RootFileName) && content.Messages is { Count: > 0 } rootMessages)
+        {
+            items[LongMsgResId.RootFileName] = rootMessages;
+        }
+
+        return new LongMsgRecvEventResp(items);
     }
 }

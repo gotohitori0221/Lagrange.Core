@@ -14,7 +14,11 @@ internal class MessagePacker(BotContext context)
 {
     private readonly List<IMessageEntity> _factory = MessageEntityRegistry.Create();
 
-    public async Task<BotMessage> Parse(CommonMessage msg, bool isForwarded = false)
+    public async Task<BotMessage> Parse(
+        CommonMessage msg,
+        bool isForwarded = false,
+        string? forwardOuterResId = null,
+        IReadOnlyCollection<string>? forwardFileNames = null)
     {
         var contentHead = msg.ContentHead;
         var routingHead = msg.RoutingHead;
@@ -90,13 +94,16 @@ internal class MessagePacker(BotContext context)
             }
         }
 
-        // 真实 QQ 客户端在 @ 之后会固定附带一个纯空白文本 elem（分隔符）。
-        // 若它落在消息末尾、且前一个实体就是 @，则只是残留噪音，去掉它。
         while (message.Entities.Count > 1 &&
                message.Entities[^1] is TextEntity trailing && string.IsNullOrWhiteSpace(trailing.Text) &&
                message.Entities[^2] is MentionEntity)
         {
             message.Entities.RemoveAt(message.Entities.Count - 1);
+        }
+
+        if (forwardOuterResId is not null && forwardFileNames is { Count: > 0 })
+        {
+            ResolveForwardedEntities(message.Entities, forwardOuterResId, forwardFileNames);
         }
 
         await Task.WhenAll(message.Entities.Select(async entity =>
@@ -112,6 +119,25 @@ internal class MessagePacker(BotContext context)
         }));
 
         return message;
+    }
+
+    private static void ResolveForwardedEntities(
+        IEnumerable<IMessageEntity> entities,
+        string outerResId,
+        IReadOnlyCollection<string> fileNames)
+    {
+        foreach (var entity in entities)
+        {
+            switch (entity)
+            {
+                case MultiMsgEntity multiMsg:
+                    multiMsg.ResolveNestedResId(outerResId, fileNames);
+                    break;
+                case ReplyEntity reply:
+                    ResolveForwardedEntities(reply.SourceEntities, outerResId, fileNames);
+                    break;
+            }
+        }
     }
 
     private void ParseEntities(List<Elem> elems, MessageChain chain)

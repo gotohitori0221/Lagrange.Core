@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Xml;
 using Lagrange.Core.Common.Entity;
 using Lagrange.Core.Internal.Events.Message;
+using Lagrange.Core.Internal.Logic;
 using Lagrange.Core.Internal.Packets.Message;
 using Lagrange.Core.Internal.Packets.Service;
 using Lagrange.Core.Utility;
@@ -15,7 +16,13 @@ public class MultiMsgEntity(string? resId) : IMessageEntity
 {
     public List<BotMessage> Messages { get; } = [];
     
-    public string? ResId { get; private set; } = resId;
+    public string? ResId { get; internal set; } = resId;
+
+    internal string? OutgoingFileName { get; set; }
+
+    internal string? FileName { get; set; }
+
+    internal string? Uniseq { get; set; }
     
     public string? Title { get; private set; }
 
@@ -47,7 +54,7 @@ public class MultiMsgEntity(string? resId) : IMessageEntity
     {
         if (string.IsNullOrEmpty(ResId))
         {
-            var result = await context.EventContext.SendEvent<LongMsgSendEventResp>(new LongMsgSendEventReq(message.Receiver, Messages));
+            var result = await context.EventContext.SendEvent<LongMsgSendEventResp>(new LongMsgSendEventReq(message.Receiver, Messages, true));
             ResId = result.ResId;
 
         }
@@ -60,13 +67,12 @@ public class MultiMsgEntity(string? resId) : IMessageEntity
         try
         {
             bool isGroup = message.Contact is BotGroupMember;
-            var result = await context.EventContext.SendEvent<LongMsgRecvEventResp>(new LongMsgRecvEventReq(isGroup, ResId));
+            var messages = await context.EventContext.GetLogic<MessagingLogic>().GetForwardedMessages(ResId, isGroup);
             Messages.Clear();
-            Messages.AddRange(result.Messages);
+            Messages.AddRange(messages);
         }
         catch (Exception e)
         {
-            // 转发记录拉取失败时保留卡片本身，不要因为子消息解析失败而丢掉整条消息
             context.LogWarning("MultiMsgEntity", $"Failed to fetch forward messages (resId: {ResId}): {e.Message}");
         }
     }
@@ -76,9 +82,10 @@ public class MultiMsgEntity(string? resId) : IMessageEntity
     Elem[] IMessageEntity.Build()
     {
         if (string.IsNullOrEmpty(ResId)) return [];
-        
+
+        var (outerResId, fileName) = LongMsgResId.Decode(ResId);
         int count = Math.Clamp(Messages.Count, 0, 4);
-        string guid = Guid.NewGuid().ToString();
+        string guid = OutgoingFileName ?? (outerResId == ResId ? Guid.NewGuid().ToString() : fileName);
         var extra = new JsonObject { { "filename", guid }, { "tsum", count } };
 
         JsonArray news;
@@ -98,7 +105,7 @@ public class MultiMsgEntity(string? resId) : IMessageEntity
         var detail = new JsonObject
         {
             { "news", news },
-            { "resid", ResId },
+            { "resid", outerResId },
             { "source", source },
             { "summary", sum },
             { "uniseq", guid }
@@ -157,7 +164,12 @@ public class MultiMsgEntity(string? resId) : IMessageEntity
                         }
                     }
 
-                    return new MultiMsgEntity(resId, title, preview, summary);
+                    var entity = new MultiMsgEntity(resId, title, preview, summary)
+                    {
+                        FileName = ParseExtraFileName(node),
+                        Uniseq = detail?["uniseq"]?.ToString()
+                    };
+                    return entity;
                 }
             }
             catch
@@ -191,10 +203,44 @@ public class MultiMsgEntity(string? resId) : IMessageEntity
                     ? Enumerable.Range(1, titles.Count - 1).Select(i => titles[i]?.InnerText ?? string.Empty).ToList()
                     : null,
                 msg?["item"]?["summary"]?.InnerText
-            );
+            )
+            {
+                FileName = msg?.Attributes?["m_fileName"]?.Value
+            };
         }
 
         return null;
+    }
+
+    internal void ResolveNestedResId(string outerResId, IReadOnlyCollection<string> availableFileNames)
+    {
+        if (!string.IsNullOrEmpty(ResId)) return;
+
+        foreach (var candidate in new[] { FileName, Uniseq })
+        {
+            if (string.IsNullOrEmpty(candidate) || !availableFileNames.Contains(candidate)) continue;
+            ResId = LongMsgResId.EncodeNested(outerResId, candidate);
+            return;
+        }
+    }
+
+    private static string? ParseExtraFileName(JsonNode? node)
+    {
+        var extra = node?["extra"];
+        if (extra is JsonValue value)
+        {
+            if (!value.TryGetValue<string>(out var raw) || string.IsNullOrWhiteSpace(raw)) return null;
+            try
+            {
+                extra = JsonNode.Parse(raw);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        return (extra as JsonObject)?["filename"]?.ToString();
     }
 
     private static byte[] Adler32(ReadOnlySpan<byte> data)

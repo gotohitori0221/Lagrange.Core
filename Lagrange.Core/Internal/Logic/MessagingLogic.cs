@@ -41,8 +41,18 @@ internal class MessagingLogic(BotContext context) : ILogic
 
     public async Task<List<BotMessage>> GetForwardedMessages(string resId, bool isGroup)
     {
-        var result = await context.EventContext.SendEvent<LongMsgRecvEventResp>(new LongMsgRecvEventReq(isGroup, resId));
-        return result.Messages;
+        var (outerResId, fileName) = LongMsgResId.Decode(resId);
+        var result = await context.EventContext.SendEvent<LongMsgRecvEventResp>(new LongMsgRecvEventReq(isGroup, outerResId));
+
+        if (!result.Items.TryGetValue(fileName, out var items) &&
+            !result.Items.TryGetValue(LongMsgResId.RootFileName, out items))
+        {
+            return [];
+        }
+
+        var fileNames = result.Items.Keys.ToArray();
+        var tasks = items.Select(x => _packer.Parse(x, true, outerResId, fileNames));
+        return (await Task.WhenAll(tasks)).ToList();
     }
 
     public async Task<BotMessage> SendFriendMessage(long friendUin, MessageChain chain)
