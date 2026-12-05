@@ -456,20 +456,20 @@ internal class MessagePacker(BotContext context)
             }
             : null!;
 
-        proto.ContentHead.Type = isGroup ? 82 : 9;
-        proto.ContentHead.SubType = isGroup ? 0 : 4;
-        proto.ContentHead.C2CCommand = isGroup ? 0 : 4;
+        proto.ContentHead.Type = isGroup ? 82 : 166;
+        proto.ContentHead.SubType = 0;
+        proto.ContentHead.C2CCommand = 0;
         proto.ContentHead.Random = msg.Random != 0 ? msg.Random : (uint)Random.Shared.Next();
         proto.ContentHead.Sequence = msg.Sequence != 0 ? msg.Sequence : (ulong)Random.Shared.Next(1000000, 9999999);
         proto.ContentHead.ClientSequence = proto.ContentHead.Sequence;
         proto.ContentHead.Time = msg.Time != 0 ? msg.Time : DateTimeOffset.Now.ToUnixTimeSeconds();
         proto.ContentHead.MsgUid = msg.MessageId != 0 ? msg.MessageId : (ulong)Random.Shared.NextInt64(1000000000000, 9999999999999);
-        proto.ContentHead.PkgNum = 1;
+        proto.ContentHead.PkgNum = 0;
         proto.ContentHead.PkgIndex = 0;
         proto.ContentHead.DivSeq = 0;
         proto.ContentHead.ForwardExt = new ForwardHead
         {
-            Field3 = isGroup ? 0 : 2,
+            Field3 = 2,
             UnknownBase64 = avatar,
             Avatar = avatar
         };
