@@ -158,12 +158,12 @@ internal class MessagePacker(BotContext context)
 
     private static (BotContact Contact, BotContact Receiver) ResolveForwarded(int type, RoutingHead routingHead)
     {
-        if (type == 82)
+        if (type == 82 && routingHead.Group is { } groupHead)
         {
             long now = DateTimeOffset.Now.ToUnixTimeSeconds();
-            var group = new BotGroup(routingHead.Group.GroupCode, routingHead.Group.GroupName, 0, 0, 0, null, null, null);
+            var group = new BotGroup(groupHead.GroupCode, groupHead.GroupName, 0, 0, 0, null, null, null);
             return (
-                new BotGroupMember(group, routingHead.FromUin, routingHead.FromUid, routingHead.Group.GroupCard, GroupMemberPermission.Member, 0, routingHead.Group.GroupCard, null, now, now, now),
+                new BotGroupMember(group, routingHead.FromUin, routingHead.FromUid, groupHead.GroupCard, GroupMemberPermission.Member, 0, groupHead.GroupCard, null, now, now, now),
                 new BotGroupMember(group, routingHead.ToUin, routingHead.ToUid, string.Empty, GroupMemberPermission.Member, 0, null, null, now, now, now)
             );
         }
