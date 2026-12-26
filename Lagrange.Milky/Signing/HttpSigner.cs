@@ -187,7 +187,7 @@ public sealed class HttpSigner : AndroidBotSignProvider, IDisposable
         try
         {
             var isAndroid = (Protocols)configuration.Protocol.Platform is Protocols.AndroidPhone or Protocols.AndroidPad;
-            using var response = await http.GetAsync(isAndroid ? "appinfo_v2" : "appinfo_v2", ct);
+            using var response = await http.GetAsync(isAndroid ? "sign/appinfo_v2" : "sign/sec-sign/appinfo_v2", ct);
             response.EnsureSuccessStatusCode();
 
             using var stream = await response.Content.ReadAsStreamAsync(ct);
