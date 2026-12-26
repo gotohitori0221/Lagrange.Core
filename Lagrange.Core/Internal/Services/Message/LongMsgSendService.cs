@@ -68,7 +68,7 @@ internal class LongMsgSendService : BaseService<LongMsgSendEventReq, LongMsgSend
             },
             Attr = new LongMsgAttr
             {
-                SubCmd = context.Config.Protocol.IsAndroid() ? 3u : 4u, 
+                SubCmd = 4u, 
                 ClientType = context.Config.Protocol switch
                 {
                     Protocols.Windows or Protocols.MacOs or Protocols.Linux => 1u,

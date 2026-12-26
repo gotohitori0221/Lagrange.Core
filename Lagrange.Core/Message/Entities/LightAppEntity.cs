@@ -44,19 +44,26 @@ public class LightAppEntity : IMessageEntity
     {
         if (target.LightAppElem is { } lightApp)
         {
-            var payload = ZCompression.ZDecompress(lightApp.BytesData.Span.Slice(1), false);
-            string json = Encoding.UTF8.GetString(payload);
-            string? app = JsonNode.Parse(json)?["app"]?.ToString();
-
-            if (app != null)
+            try
             {
-                if (app == "com.tencent.multimsg") return null;
+                var payload = ZCompression.ZDecompressPrefixed(lightApp.BytesData.Span);
+                string json = Encoding.UTF8.GetString(payload);
+                string? app = JsonNode.Parse(json)?["app"]?.ToString();
 
-                return new LightAppEntity
+                if (app != null)
                 {
-                    AppName = app,
-                    Payload = json
-                };
+                    if (app == "com.tencent.multimsg") return null;
+
+                    return new LightAppEntity
+                    {
+                        AppName = app,
+                        Payload = json
+                    };
+                }
+            }
+            catch
+            {
+                return null;
             }
         }
         

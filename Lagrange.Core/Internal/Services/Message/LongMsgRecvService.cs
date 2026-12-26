@@ -23,11 +23,11 @@ internal class LongMsgRecvService : BaseService<LongMsgRecvEventReq, LongMsgRecv
             {
                 PeerInfo = new LongMsgPeerInfo { PeerUid = context.Keystore.Uid },
                 ResId = input.ResId,
-                MsgType = input.IsGroup ? 1u : 3u, 
+                MsgType = input.IsGroup ? 3u : 1u, 
             },
             Attr = new LongMsgAttr
             {
-                SubCmd = context.Config.Protocol.IsAndroid() ? 3u : 2u, 
+                SubCmd = 2u, 
                 ClientType = context.Config.Protocol switch
                 {
                     Protocols.Windows or Protocols.MacOs or Protocols.Linux => 1u,
@@ -70,10 +70,13 @@ internal class LongMsgRecvService : BaseService<LongMsgRecvEventReq, LongMsgRecv
         var content = ProtoHelper.Deserialize<PbMultiMsgTransmit>(decompressedContent.AsSpan());
 
         var items = new Dictionary<string, List<CommonMessage>>(StringComparer.Ordinal);
-        foreach (var item in content.Items)
+        if (content.Items is { } rawItems)
         {
-            if (string.IsNullOrEmpty(item.FileName) || item.Buffer?.Msg is not { } messages) continue;
-            items[item.FileName] = messages;
+            foreach (var item in rawItems)
+            {
+                if (string.IsNullOrEmpty(item.FileName) || item.Buffer?.Msg is not { } messages) continue;
+                items[item.FileName] = messages;
+            }
         }
 
         if (!items.ContainsKey(LongMsgResId.RootFileName) && content.Messages is { Count: > 0 } rootMessages)

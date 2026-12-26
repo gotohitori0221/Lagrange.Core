@@ -44,8 +44,7 @@ internal class MessagingLogic(BotContext context) : ILogic
         var (outerResId, fileName) = LongMsgResId.Decode(resId);
         var result = await context.EventContext.SendEvent<LongMsgRecvEventResp>(new LongMsgRecvEventReq(isGroup, outerResId));
 
-        if (!result.Items.TryGetValue(fileName, out var items) &&
-            !result.Items.TryGetValue(LongMsgResId.RootFileName, out items))
+        if (!result.Items.TryGetValue(fileName, out var items))
         {
             return [];
         }

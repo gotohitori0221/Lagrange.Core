@@ -92,6 +92,35 @@ public class MultiMsgForwardTest
         Assert.That(node?["extra"]?.ToString(), Does.Contain(InnerFileName));
     }
 
+    [Test]
+    public void Parse_UncompressedLightApp_BuildsForwardCard()
+    {
+        var json = $$"""
+        {
+          "app": "com.tencent.multimsg",
+          "meta": {
+            "detail": {
+              "news": [ { "text": "a" } ],
+              "resid": "{{OuterResId}}",
+              "source": "聊天记录",
+              "summary": "查看1条转发消息",
+              "uniseq": "{{InnerFileName}}"
+            }
+          },
+          "extra": "{\"filename\":\"{{InnerFileName}}\",\"tsum\":1}"
+        }
+        """;
+        var bytes = Encoding.UTF8.GetBytes(json);
+        var data = new byte[bytes.Length + 1];
+        bytes.CopyTo(data, 1);
+        var elem = new Elem { LightAppElem = new LightAppElem { BytesData = data } };
+
+        var entity = (MultiMsgEntity)((IMessageEntity)new MultiMsgEntity()).Parse([elem], elem)!;
+
+        Assert.That(entity.ResId, Is.EqualTo(OuterResId));
+        Assert.That(entity.FileName, Is.EqualTo(InnerFileName));
+    }
+
     private static byte[] Compress(string json)
     {
         var compressed = ZCompression.ZCompress(json);

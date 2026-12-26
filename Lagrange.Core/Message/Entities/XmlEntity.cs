@@ -36,10 +36,17 @@ public class XmlEntity : IMessageEntity
 
     IMessageEntity? IMessageEntity.Parse(List<Elem> elements, Elem target)
     {
-        if (target.RichMsg is { ServiceId: 35, BytesTemplate1.Length: > 1 } richMsg)
+        if (target.RichMsg is { ServiceId: 35, BytesTemplate1.Length: > 0 } richMsg)
         {
-            var xml = ZCompression.ZDecompress(richMsg.BytesTemplate1.Span[1..]);
-            return new XmlEntity(Encoding.UTF8.GetString(xml));
+            try
+            {
+                var xml = ZCompression.ZDecompressPrefixed(richMsg.BytesTemplate1.Span);
+                return new XmlEntity(Encoding.UTF8.GetString(xml));
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         return null;

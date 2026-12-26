@@ -59,6 +59,8 @@ internal partial class FetchGroupsRequestConfig1
 
     [ProtoMember(20)] public bool Field20 { get; set; } = true;
 
+    [ProtoMember(21)] public bool Description { get; set; } = true;
+
     [ProtoMember(22)] public bool Field22 { get; set; } = true;
 
     [ProtoMember(23)] public bool Field23 { get; set; } = true;

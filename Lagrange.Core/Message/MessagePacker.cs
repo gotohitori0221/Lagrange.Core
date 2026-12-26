@@ -440,10 +440,14 @@ internal class MessagePacker(BotContext context)
         bool isGroup = receiver is BotGroup;
         long senderUin = msg.Contact.Uin;
         string senderName = msg.Contact.Nickname;
-        string avatar = $"https://q.qlogo.cn/headimg_dl?dst_uin={senderUin}&spec=640&img_type=jpg";
+        string fromUid = msg.Contact.Uid;
+        if (string.IsNullOrEmpty(fromUid))
+        {
+            fromUid = context.CacheContext.ResolveCachedUid(senderUin) ?? string.Empty;
+        }
 
-        proto.RoutingHead.FromUin = senderUin;
-        proto.RoutingHead.FromUid = context.CacheContext.ResolveCachedUid(senderUin) ?? string.Empty;
+        proto.RoutingHead.FromUin = 0;
+        proto.RoutingHead.FromUid = fromUid;
         proto.RoutingHead.ToUin = 0;
         proto.RoutingHead.ToUid = isGroup ? string.Empty : context.Keystore.Uid ?? string.Empty;
         proto.RoutingHead.CommonC2C = isGroup ? null! : new CommonC2C { Name = senderName };
@@ -451,27 +455,31 @@ internal class MessagePacker(BotContext context)
             ? new CommonGroup
             {
                 GroupCode = receiver.Uin,
-                GroupCard = string.IsNullOrEmpty(senderName) ? senderUin.ToString() : senderName,
+                GroupCard = senderName,
                 GroupCardType = 2
             }
             : null!;
 
         proto.ContentHead.Type = isGroup ? 82 : 166;
-        proto.ContentHead.SubType = 0;
-        proto.ContentHead.C2CCommand = 0;
         proto.ContentHead.Random = msg.Random != 0 ? msg.Random : (uint)Random.Shared.Next();
         proto.ContentHead.Sequence = msg.Sequence != 0 ? msg.Sequence : (ulong)Random.Shared.Next(1000000, 9999999);
         proto.ContentHead.ClientSequence = proto.ContentHead.Sequence;
         proto.ContentHead.Time = msg.Time != 0 ? msg.Time : DateTimeOffset.Now.ToUnixTimeSeconds();
         proto.ContentHead.MsgUid = msg.MessageId != 0 ? msg.MessageId : (ulong)Random.Shared.NextInt64(1000000000000, 9999999999999);
-        proto.ContentHead.PkgNum = 0;
+        proto.ContentHead.PkgNum = 1;
         proto.ContentHead.PkgIndex = 0;
         proto.ContentHead.DivSeq = 0;
-        proto.ContentHead.ForwardExt = new ForwardHead
+        proto.ContentHead.ForwardExt = ResolveForwardExt(fromUid, senderUin);
+    }
+
+    private static ForwardHead ResolveForwardExt(string fromUid, long senderUin)
+    {
+        if (!string.IsNullOrEmpty(fromUid) || senderUin <= 0) return new ForwardHead();
+
+        return new ForwardHead
         {
             Field3 = 2,
-            UnknownBase64 = avatar,
-            Avatar = avatar
+            Avatar = $"https://q.qlogo.cn/headimg_dl?dst_uin={senderUin}&spec=640&img_type=jpg"
         };
     }
 

@@ -146,7 +146,7 @@ public class MultiMsgEntity(string? resId) : IMessageEntity
         {
             try
             {
-                var payload = ZCompression.ZDecompress(lightAppElem.BytesData.Span.Slice(1), false);
+                var payload = ZCompression.ZDecompressPrefixed(lightAppElem.BytesData.Span);
                 string json = Encoding.UTF8.GetString(payload);
                 var node = JsonNode.Parse(json);
                 if (node?["app"]?.ToString() == "com.tencent.multimsg")
@@ -178,35 +178,40 @@ public class MultiMsgEntity(string? resId) : IMessageEntity
             }
         }
 
-        if (target.RichMsg is { ServiceId: 35 } richMsg)
+        if (target.RichMsg is { ServiceId: 35 } richMsg && !richMsg.BytesTemplate1.IsEmpty)
         {
-            using var source = new MemoryStream();
-            using var dest = new MemoryStream();
-            using var inflate = new DeflateStream(source, CompressionMode.Decompress);
-            source.Write(richMsg.BytesTemplate1.Span[3..^4]);
-            source.Seek(0, SeekOrigin.Begin);
-            
-            inflate.CopyTo(dest);
-            dest.Seek(0, SeekOrigin.Begin);
-            
-            using var xmlReader = XmlReader.Create(dest);
-            xmlReader.Read();
-            
-            var doc = new XmlDocument();
-            doc.Load(xmlReader);
-            var msg = doc["msg"];
-            var titles = msg?["item"]?.SelectNodes("title");
-            return new MultiMsgEntity(
-                msg?.Attributes?["m_resid"]?.Value ?? string.Empty,
-                titles is { Count: > 0 } ? titles[0]?.InnerText : null,
-                titles is { Count: > 1 }
-                    ? Enumerable.Range(1, titles.Count - 1).Select(i => titles[i]?.InnerText ?? string.Empty).ToList()
-                    : null,
-                msg?["item"]?["summary"]?.InnerText
-            )
+            try
             {
-                FileName = msg?.Attributes?["m_fileName"]?.Value
-            };
+                var xmlBytes = ZCompression.ZDecompressPrefixed(richMsg.BytesTemplate1.Span);
+                using var xmlReader = XmlReader.Create(new MemoryStream(xmlBytes));
+                xmlReader.Read();
+
+                var doc = new XmlDocument();
+                doc.Load(xmlReader);
+                var msg = doc["msg"];
+                var titles = msg?["item"]?.SelectNodes("title");
+                string? resId = msg?.Attributes?["m_resid"]?.Value;
+                if (string.IsNullOrEmpty(resId) && richMsg.BytesMsgResid is { Length: > 0 })
+                {
+                    resId = Encoding.UTF8.GetString(richMsg.BytesMsgResid.Span);
+                }
+
+                return new MultiMsgEntity(
+                    resId ?? string.Empty,
+                    titles is { Count: > 0 } ? titles[0]?.InnerText : null,
+                    titles is { Count: > 1 }
+                        ? Enumerable.Range(1, titles.Count - 1).Select(i => titles[i]?.InnerText ?? string.Empty).ToList()
+                        : null,
+                    msg?["item"]?["summary"]?.InnerText
+                )
+                {
+                    FileName = msg?.Attributes?["m_fileName"]?.Value
+                };
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         return null;

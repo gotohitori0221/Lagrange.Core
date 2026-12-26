@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO;
 using System.Text;
 
 namespace Lagrange.Core.Utility.Compression;
@@ -51,6 +52,18 @@ public static class ZCompression
         if (validate && Adler32(inflate) != expectedChecksum) throw new Exception("Checksum mismatch");
 
         return inflate;
+    }
+
+    public static byte[] ZDecompressPrefixed(ReadOnlySpan<byte> data)
+    {
+        if (data.IsEmpty) return [];
+
+        return data[0] switch
+        {
+            0 => data[1..].ToArray(),
+            1 => ZDecompress(data[1..], false),
+            _ => throw new InvalidDataException($"Unsupported payload prefix: 0x{data[0]:X2}")
+        };
     }
 
     private static uint Adler32(ReadOnlySpan<byte> data)
