@@ -20,17 +20,14 @@ public class TextEntity(string text) : IMessageEntity
     
     IMessageEntity? IMessageEntity.Parse(List<Elem> elements, Elem target)
     {
-        if (target.Text is not ({ Attr6Buf: null } or { Attr6Buf.Length: 0 }) or not ({ PbReserve.Length: 0 }))
-            return null;
+        if (target.Text is not { } text) return null;
 
-        
-        
         int idx = elements.IndexOf(target);
         if (idx >= 0 && idx + 1 < elements.Count)
         {
             if (elements[idx + 1].CommonElem is { ServiceType: 45, BusinessType: 1 }) return null;
         }
 
-        return new TextEntity(target.Text.TextMsg);
+        return new TextEntity(text.TextMsg);
     }
 }

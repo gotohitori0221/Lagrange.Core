@@ -83,17 +83,20 @@ public class MentionEntity(long uin, string? display) : IMessageEntity
     
     IMessageEntity? IMessageEntity.Parse(List<Elem> elements, Elem target)
     {
-        if (target.Text is { Attr6Buf.Length: > 0, PbReserve: { Length: > 0 } reserve })
+        if (target.Text is not { Attr6Buf.Length: > 0, PbReserve: { Length: > 0 } reserve } text)
         {
-            var attr = ProtoHelper.Deserialize<TextResvAttr>(reserve.Span);
-            var entity = new MentionEntity((long)attr.AtMemberUin, target.Text.TextMsg);
-            if (attr.AtType == 2) 
-            {
-                entity.Uid = attr.AtMemberUid;
-            }
-            return entity;
+            return null;
         }
 
-        return null;
+        var attr = ProtoHelper.Deserialize<TextResvAttr>(reserve.Span);
+        if (attr.AtType is not (1u or 2u)) return null;
+
+        var entity = new MentionEntity(attr.AtType == 2 ? (long)attr.AtMemberUin : 0, text.TextMsg);
+        if (attr.AtType == 2)
+        {
+            entity.Uid = attr.AtMemberUid;
+        }
+
+        return entity;
     }
 }
